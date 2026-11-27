@@ -1,4 +1,4 @@
-"""Executive Overview Operational View (Screen 1: NOC-GIS Command Center)."""
+"""Executive Overview Operational View (Screen 1: National River Network Overview)."""
 
 import streamlit as st
 
@@ -20,15 +20,15 @@ def basin_filter_fragment(all_basins: list[str]) -> list[str]:
     col_filter, col_quick_sel = st.columns([3, 1])
     with col_filter:
         selected = st.multiselect(
-            "Lọc Phân Vùng Lưu Vực Sông:",
+            "Lọc theo phân vùng lưu vực sông:",
             options=all_basins,
             default=default_selection,
             key="exec_basin_multiselect",
-            help="Chọn các lưu vực để lọc trạm trên bản đồ và bảng tin sự cố.",
+            help="Chọn các lưu vực sông để lọc trạm hiển thị trên bản đồ và danh sách cảnh báo.",
         )
     with col_quick_sel:
         st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-        if st.button("Chọn Tất Cả Lưu Vực", key="exec_select_all_basins_btn", use_container_width=True):
+        if st.button("Chọn tất cả lưu vực", key="exec_select_all_basins_btn", use_container_width=True):
             selected = all_basins
             st.session_state["exec_basin_multiselect"] = all_basins
 
@@ -37,30 +37,38 @@ def basin_filter_fragment(all_basins: list[str]) -> list[str]:
 
 
 def render_executive_view() -> None:
-    """Renders Screen 1: Top KPI Ribbon + 68% GIS Map + 32% Live Incident Feed."""
+    """Renders Screen 1: Top KPI Ribbon + 65% GIS Map + 35% Live Incidents & Advisories."""
     state_mgr = SessionStateManager()
     telemetry_service = TelemetryService.get_instance()
     network_state = telemetry_service.get_current_network_state()
 
-    # 1. Top SCADA Executive KPI Ribbon
+    # 1. Vùng 1: Dải thẻ tóm tắt SCADA toàn mạng lưới (5 KPI cards có số liệu + giải thích thực tế)
     render_kpi_ribbon(network_state, streaming_latency_ms=820)
     st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
-    # 2. Isolated Basin Filter Fragment
+    # 2. Vùng 2: Bộ lọc phân vùng lưu vực sông (Fragment độc lập)
     all_basins = sorted({st_meta.get("basin_name", "") for st_meta in REFERENCE_STATIONS if st_meta.get("basin_name")})
     selected_basins = basin_filter_fragment(all_basins)
 
-    # 3. Split Layout: 68% Folium GIS Spatial Map vs 32% Live Incident Feed
-    col_map, col_feed = st.columns([68, 32])
+    # 3. Vùng 3: Phân chia không gian 65% Bản đồ GIS + 35% Điểm lưu ý & Cảnh báo
+    col_map, col_feed = st.columns([65, 35])
 
     with col_map:
         st.markdown(
             """
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                 <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: #06B6D4; letter-spacing: 0.05em;">
-                    🗺️ BẢN ĐỒ GIÁM SÁT KHÔNG GIAN GIS (DARK MATTER)
+                    BẢN ĐỒ PHÂN BỐ VÀ GIÁM SÁT MẠNG LƯỚI TRẠM QUAN TRẮC
                 </div>
-                <div style="font-size: 11px; color: #64748B;">CartoDB DarkMatter • 5-Tier WQI Markers</div>
+                <div style="font-size: 11px; color: #94A3B8;">CartoDB DarkMatter • Phân hạng chất lượng nước 5 cấp màu</div>
+            </div>
+            <div style="display: flex; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; font-size: 11px; background-color: #0F172A; padding: 6px 10px; border-radius: 4px; border: 1px solid #1E293B;">
+                <span style="color: #94A3B8; font-weight: 600;">Chú giải chất lượng nước (WQI):</span>
+                <span style="color: #10B981; font-weight: 600;">[■ Rất tốt: 91 - 100]</span>
+                <span style="color: #06B6D4; font-weight: 600;">[■ Tốt: 76 - 90]</span>
+                <span style="color: #F59E0B; font-weight: 600;">[■ Trung bình: 51 - 75]</span>
+                <span style="color: #F97316; font-weight: 600;">[■ Kém: 26 - 50]</span>
+                <span style="color: #EF4444; font-weight: 600;">[■ Ô nhiễm nặng: 0 - 25]</span>
             </div>
             """,
             unsafe_allow_html=True,
@@ -71,7 +79,6 @@ def render_executive_view() -> None:
         )
         selected_station_id = state_mgr.get_state("selected_station_id", "ST_HONG_LB_01")
 
-        # Map rendered outside fragments to eliminate iframe remounts and zoom resets
         render_gis_network_map(
             stations=filtered_stations,
             selected_station_id=selected_station_id,
@@ -84,9 +91,9 @@ def render_executive_view() -> None:
             """
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                 <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: #EF4444; letter-spacing: 0.05em;">
-                    🚨 BẢNG TIN SỰ CỐ & CẢNH BÁO TRỰC TIẾP
+                    DANH SÁCH ĐIỂM CẦN LƯU Ý VÀ CẢNH BÁO MỚI NHẤT
                 </div>
-                <div style="font-size: 11px; color: #64748B;">Thời gian thực • Tác nghiệp SOP</div>
+                <div style="font-size: 11px; color: #94A3B8;">Cập nhật thời gian thực • Quy trình điều phối SOP</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -101,17 +108,19 @@ def render_executive_view() -> None:
         ]
 
         if not open_incidents:
-            st.success("Toàn bộ 10 trạm mạng lưới đều đạt chuẩn quy chuẩn an toàn QCVN 08:2023.")
+            st.success("Toàn bộ 10 trạm trong mạng lưới quan trắc đều đạt chuẩn an toàn quy định tại QCVN 08:2023.")
         else:
 
             def _handle_ack(inc_id: str) -> None:
                 state_mgr.acknowledge_incident(inc_id)
-                st.toast(f"Đã tiếp nhận sự cố {inc_id}")
+                st.toast(f"Đã tiếp nhận xử lý sự cố {inc_id}")
                 st.rerun()
 
             def _handle_dispatch(inc_id: str) -> None:
                 state_mgr.set_state("selected_incident_id", inc_id)
-                st.toast(f"Đã chọn sự cố {inc_id}. Chuyển sang màn hình [INCIDENTS] để điều phối.")
+                st.toast(
+                    f"Đã chọn sự cố {inc_id}. Chuyển sang màn hình Tiếp nhận & Xử lý Sự cố Môi trường để điều phối."
+                )
 
             for inc in open_incidents:
                 render_incident_card(

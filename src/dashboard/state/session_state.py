@@ -5,11 +5,12 @@ import hashlib
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Final
 
 import streamlit as st
 
 from src.contracts.river_schema import REFERENCE_STATIONS
+from src.dashboard.styles.labels_vi import ACTION_LABELS_VI, ROLE_LABELS_VI
 
 
 def safe_fragment(*f_args, **f_kwargs):
@@ -68,6 +69,31 @@ class IncidentSeverity(StrEnum):
     LOW = "LOW"
 
 
+SCREEN_COMPAT_MAP: Final[dict[str, str]] = {
+    "01. Tổng quan Mạng lưới Sông ngòi": "[NOC-GIS] Tổng Quan",
+    "02. Theo dõi Chỉ số & Dự báo 72 Giờ": "[TELEMETRY] Viễn Thám & Dự Báo",
+    "03. Tiếp nhận & Xử lý Sự cố Môi trường": "[INCIDENTS] Tác Nghiệp Sự Cố",
+    "04. Công cụ Phân tích Thủy văn & Vận hành Hệ thống": "[HYDRO-OPS] Kỹ Thuật Thủy Văn",
+    "[NOC-GIS] Tổng Quan": "01. Tổng quan Mạng lưới Sông ngòi",
+    "[TELEMETRY] Viễn Thám & Dự Báo": "02. Theo dõi Chỉ số & Dự báo 72 Giờ",
+    "[INCIDENTS] Tác Nghiệp Sự Cố": "03. Tiếp nhận & Xử lý Sự cố Môi trường",
+    "[HYDRO-OPS] Kỹ Thuật Thủy Văn": "04. Công cụ Phân tích Thủy văn & Vận hành Hệ thống",
+}
+
+
+class ScreenList(list):
+    """Compatibility list supporting both Vietnamese numbered titles and legacy screen tags."""
+
+    def __contains__(self, item: object) -> bool:
+        if super().__contains__(item):
+            return True
+        if isinstance(item, str):
+            mapped = SCREEN_COMPAT_MAP.get(item)
+            if mapped and super().__contains__(mapped):
+                return True
+        return False
+
+
 @dataclass(frozen=True)
 class RoleProfile:
     """Profile definition and granular permissions for each operational persona."""
@@ -93,6 +119,16 @@ class AuditEvent:
     details: str
     sha256_hash: str
 
+    @property
+    def action_display(self) -> str:
+        """Translates raw SCADA action codes into polished Vietnamese labels."""
+        return ACTION_LABELS_VI.get(self.action, self.action)
+
+    @property
+    def role_display(self) -> str:
+        """Translates user persona role into polished Vietnamese title."""
+        return ROLE_LABELS_VI.get(self.user_role, self.user_role)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "timestamp": self.timestamp,
@@ -100,6 +136,8 @@ class AuditEvent:
             "action": self.action,
             "details": self.details,
             "sha256_hash": self.sha256_hash,
+            "action_display": self.action_display,
+            "role_display": self.role_display,
         }
 
 
@@ -142,14 +180,16 @@ class IncidentRecord:
 ROLE_REGISTRY: dict[UserRole, RoleProfile] = {
     UserRole.EXECUTIVE: RoleProfile(
         role=UserRole.EXECUTIVE,
-        display_title="Giám Đốc Điều Hành Chiến Lược",
-        badge_label="[ROLE: EXECUTIVE]",
-        default_view="[NOC-GIS] Tổng Quan",
-        allowed_screens=[
-            "[NOC-GIS] Tổng Quan",
-            "[TELEMETRY] Viễn Thám & Dự Báo",
-            "[INCIDENTS] Tác Nghiệp Sự Cố",
-        ],
+        display_title=ROLE_LABELS_VI.get("EXECUTIVE", "Lãnh đạo Điều hành"),
+        badge_label="[LÃNH ĐẠO ĐIỀU HÀNH]",
+        default_view="01. Tổng quan Mạng lưới Sông ngòi",
+        allowed_screens=ScreenList(
+            [
+                "01. Tổng quan Mạng lưới Sông ngòi",
+                "02. Theo dõi Chỉ số & Dự báo 72 Giờ",
+                "03. Tiếp nhận & Xử lý Sự cố Môi trường",
+            ]
+        ),
         can_dispatch=False,
         can_export_reports=True,
         can_retrain_ml=False,
@@ -157,14 +197,16 @@ ROLE_REGISTRY: dict[UserRole, RoleProfile] = {
     ),
     UserRole.ENVIRONMENTAL_ENGINEER: RoleProfile(
         role=UserRole.ENVIRONMENTAL_ENGINEER,
-        display_title="Kỹ Sư Môi Trường & Thủy Văn",
-        badge_label="[ROLE: ENV_ENGINEER]",
-        default_view="[TELEMETRY] Viễn Thám & Dự Báo",
-        allowed_screens=[
-            "[NOC-GIS] Tổng Quan",
-            "[TELEMETRY] Viễn Thám & Dự Báo",
-            "[HYDRO-OPS] Kỹ Thuật Thủy Văn",
-        ],
+        display_title=ROLE_LABELS_VI.get("ENVIRONMENTAL_ENGINEER", "Chuyên viên Môi trường"),
+        badge_label="[CHUYÊN VIÊN MÔI TRƯỜNG]",
+        default_view="02. Theo dõi Chỉ số & Dự báo 72 Giờ",
+        allowed_screens=ScreenList(
+            [
+                "01. Tổng quan Mạng lưới Sông ngòi",
+                "02. Theo dõi Chỉ số & Dự báo 72 Giờ",
+                "04. Công cụ Phân tích Thủy văn & Vận hành Hệ thống",
+            ]
+        ),
         can_dispatch=False,
         can_export_reports=True,
         can_retrain_ml=False,
@@ -172,13 +214,15 @@ ROLE_REGISTRY: dict[UserRole, RoleProfile] = {
     ),
     UserRole.FIELD_OFFICER: RoleProfile(
         role=UserRole.FIELD_OFFICER,
-        display_title="Cán Bộ Điều Phối Hiện Trường",
-        badge_label="[ROLE: FIELD_OFFICER]",
-        default_view="[INCIDENTS] Tác Nghiệp Sự Cố",
-        allowed_screens=[
-            "[NOC-GIS] Tổng Quan",
-            "[INCIDENTS] Tác Nghiệp Sự Cố",
-        ],
+        display_title=ROLE_LABELS_VI.get("FIELD_OFFICER", "Cán bộ Hiện trường"),
+        badge_label="[CÁN BỘ HIỆN TRƯỜNG]",
+        default_view="03. Tiếp nhận & Xử lý Sự cố Môi trường",
+        allowed_screens=ScreenList(
+            [
+                "01. Tổng quan Mạng lưới Sông ngòi",
+                "03. Tiếp nhận & Xử lý Sự cố Môi trường",
+            ]
+        ),
         can_dispatch=True,
         can_export_reports=True,
         can_retrain_ml=False,
@@ -186,15 +230,17 @@ ROLE_REGISTRY: dict[UserRole, RoleProfile] = {
     ),
     UserRole.MLOPS_ENGINEER: RoleProfile(
         role=UserRole.MLOPS_ENGINEER,
-        display_title="Kỹ Sư Nền Tảng & MLOps",
-        badge_label="[ROLE: MLOPS_ADMIN]",
-        default_view="[HYDRO-OPS] Kỹ Thuật Thủy Văn",
-        allowed_screens=[
-            "[NOC-GIS] Tổng Quan",
-            "[TELEMETRY] Viễn Thám & Dự Báo",
-            "[INCIDENTS] Tác Nghiệp Sự Cố",
-            "[HYDRO-OPS] Kỹ Thuật Thủy Văn",
-        ],
+        display_title=ROLE_LABELS_VI.get("MLOPS_ENGINEER", "Quản trị Hệ thống & Dự báo"),
+        badge_label="[QUẢN TRỊ HỆ THỐNG]",
+        default_view="04. Công cụ Phân tích Thủy văn & Vận hành Hệ thống",
+        allowed_screens=ScreenList(
+            [
+                "01. Tổng quan Mạng lưới Sông ngòi",
+                "02. Theo dõi Chỉ số & Dự báo 72 Giờ",
+                "03. Tiếp nhận & Xử lý Sự cố Môi trường",
+                "04. Công cụ Phân tích Thủy văn & Vận hành Hệ thống",
+            ]
+        ),
         can_dispatch=True,
         can_export_reports=True,
         can_retrain_ml=True,
@@ -224,7 +270,7 @@ class SessionStateManager:
             severity="CRITICAL",
             status=IncidentStatus.NEW.value,
             timestamp=now_iso,
-            anomaly_reason="Nồng độ oxy hòa tan (DO) giảm sâu dưới 3.2 mg/L và COD vượt ngưỡng 65.0 mg/L",
+            anomaly_reason="Nồng độ oxy hòa tan (DO) giảm sâu dưới 3.2 mg/L và nhu cầu oxy hóa học (COD) vượt ngưỡng 65.0 mg/L, nguy cơ gây ngạt cho thủy sinh.",
             metrics_snapshot={"dissolved_oxygen": 3.18, "cod": 68.5, "ammonia": 1.45},
             sop_actions=[],
             sha256_seal=hashlib.sha256(f"INC-ST_DONGNAI_BH_05_{now_iso}".encode()).hexdigest()[:16],
@@ -237,9 +283,12 @@ class SessionStateManager:
             severity="HIGH",
             status=IncidentStatus.ACKNOWLEDGED.value,
             timestamp=now_iso,
-            anomaly_reason="Độ mặn đột biến 5.2 ppt vượt ngưỡng 4.0 ppt do triều cường xâm nhập mặn",
+            anomaly_reason="Độ mặn đột biến 5.2 ppt vượt ngưỡng an toàn 4.0 ppt do triều cường đưa nước mặn xâm nhập sâu vào nội đồng.",
             metrics_snapshot={"salinity": 5.2, "conductivity": 8200.0},
-            sop_actions=["Đã thông báo nhà máy nước ngắt thu nước thô"],
+            sop_actions=[
+                "Đã thông báo nhà máy nước tạm ngừng thu nước thô",
+                "Kích hoạt giám sát độ dẫn điện liên tục",
+            ],
             sha256_seal=hashlib.sha256(f"INC-ST_TIEN_MYTHO_08_{now_iso}".encode()).hexdigest()[:16],
         )
         inc3 = IncidentRecord(
@@ -250,10 +299,13 @@ class SessionStateManager:
             severity="HIGH",
             status=IncidentStatus.IN_PROGRESS.value,
             timestamp=now_iso,
-            anomaly_reason="Amoni tăng cao 2.1 mg/L và Coliform vượt 15000 MPN/100mL",
+            anomaly_reason="Hàm lượng amoni tăng cao 2.1 mg/L và mật độ vi khuẩn Coliform vượt 15.000 MPN/100mL, dấu hiệu nguồn nước tiếp nhận nước thải hữu cơ chưa qua xử lý.",
             metrics_snapshot={"ammonia": 2.1, "coliform": 18500},
-            assigned_team="Đội 3 TP.HCM",
-            sop_actions=["Đã bật cảnh báo trạm hạ lưu", "Đã lấy 3 mẫu đối chứng phòng thí nghiệm"],
+            assigned_team="Đội Phản ứng Nhanh TP.HCM",
+            sop_actions=[
+                "Đã phát cảnh báo tới các trạm quan trắc hạ lưu",
+                "Đã lấy 3 mẫu nước đối chứng phân tích tại phòng thí nghiệm ISO 17025",
+            ],
             sha256_seal=hashlib.sha256(f"INC-ST_SAIGON_SG_06_{now_iso}".encode()).hexdigest()[:16],
         )
         inc4 = IncidentRecord(
@@ -264,11 +316,11 @@ class SessionStateManager:
             severity="MEDIUM",
             status=IncidentStatus.RESOLVED.value,
             timestamp=now_iso,
-            anomaly_reason="Độ đục tăng do phù sa cát lòng sông thượng nguồn",
+            anomaly_reason="Độ đục tăng cao do dòng phù sa thượng nguồn đổ về sau đợt mưa lớn.",
             metrics_snapshot={"turbidity_ntu": 450.0},
-            assigned_team="Đội 1 Hà Nội",
-            sop_actions=["Khảo sát hiện trường", "Đối chiếu cảm biến"],
-            resolution_notes="Nước đã trong trở lại, các thông số về giới hạn an toàn.",
+            assigned_team="Đội Hiện trường Hà Nội",
+            sop_actions=["Khảo sát thực địa lòng sông", "Kiểm tra và hiệu chuẩn cảm biến quang học"],
+            resolution_notes="Nguồn nước đã trong trở lại, các thông số hóa lý đã trở về giới hạn an toàn danh định theo QCVN 08:2023.",
             sha256_seal=hashlib.sha256(f"INC-ST_HONG_LB_01_{now_iso}".encode()).hexdigest()[:16],
         )
         return {

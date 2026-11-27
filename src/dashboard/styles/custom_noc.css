@@ -6,6 +6,7 @@
 .stApp {
     background-color: #0F172A !important;
     color: #F8FAFC !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
 }
 
 /* Sidebar Customization */
@@ -13,6 +14,75 @@
     background-color: #0B1120 !important;
     border-right: 1px solid #334155 !important;
     padding-top: 1rem !important;
+}
+
+/* --------------------------------------------------------------------------
+   VISUAL ZONING & STRUCTURAL LAYOUT SYSTEM (SCADA NOC ARCHITECTURE)
+   -------------------------------------------------------------------------- */
+.zone-header {
+    background-color: #1E293B;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.zone-kpi {
+    background-color: transparent;
+    margin-bottom: 16px;
+    padding: 0;
+}
+
+.zone-workspace {
+    background-color: transparent;
+    margin-bottom: 16px;
+    gap: 16px;
+}
+
+.zone-inspector {
+    background-color: #1E293B;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.zone-footer {
+    background-color: #0B1120;
+    border-top: 1px solid #334155;
+    padding: 16px 20px;
+    margin-top: 24px;
+    color: #64748B;
+    font-size: 11px;
+}
+
+.zone-card {
+    background-color: #1E293B;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: border-color 0.15s ease-in-out;
+}
+.zone-card:hover {
+    border-color: #06B6D4;
+}
+
+.zone-card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #F8FAFC;
+    letter-spacing: 0.02em;
+    margin-bottom: 4px;
+}
+
+.zone-card-subtitle {
+    font-size: 11px;
+    color: #94A3B8;
+    margin-bottom: 12px;
 }
 
 /* --------------------------------------------------------------------------
@@ -34,8 +104,8 @@ td.tabular-data, .telemetry-val, .coordinate-text, .timestamp-badge, .scada-metr
 .scada-metric-tile {
     background-color: #1E293B;
     border: 1px solid #334155;
-    border-radius: 2px;
-    padding: 10px 14px;
+    border-radius: 4px;
+    padding: 12px 16px;
     margin-bottom: 8px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
     transition: border-color 0.15s ease-in-out;
@@ -65,6 +135,54 @@ td.tabular-data, .telemetry-val, .coordinate-text, .timestamp-badge, .scada-metr
     font-size: 11px;
     color: #64748B;
     margin-top: 4px;
+}
+
+.scada-metric-explanation {
+    font-size: 11px;
+    color: #94A3B8;
+    margin-top: 6px;
+    line-height: 1.4;
+    border-top: 1px dashed #334155;
+    padding-top: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   PLAIN-LANGUAGE INSIGHT BOXES & CALLOUTS
+   -------------------------------------------------------------------------- */
+.plain-insight-box {
+    background-color: #0F172A;
+    border: 1px solid #334155;
+    border-left: 3px solid #06B6D4;
+    border-radius: 2px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #E2E8F0;
+    line-height: 1.5;
+    margin-top: 8px;
+    margin-bottom: 8px;
+}
+
+/* WQI 5-Tier Map Legend */
+.wqi-legend-box {
+    background-color: #0F172A;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 12px 16px;
+    margin-top: 12px;
+}
+.wqi-legend-item {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 16px;
+    font-size: 11px;
+    color: #94A3B8;
+}
+.wqi-legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+    display: inline-block;
 }
 
 /* --------------------------------------------------------------------------
@@ -130,6 +248,17 @@ td.tabular-data, .telemetry-val, .coordinate-text, .timestamp-badge, .scada-metr
     text-transform: uppercase;
 }
 
+.badge-mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background-color: #1E293B;
+    border: 1px solid #334155;
+    color: #06B6D4;
+    padding: 2px 6px;
+    border-radius: 2px;
+    font-weight: 700;
+}
+
 /* --------------------------------------------------------------------------
    PULSE ANIMATION FOR ANOMALY MAP PINS
    -------------------------------------------------------------------------- */
@@ -159,16 +288,16 @@ td.tabular-data, .telemetry-val, .coordinate-text, .timestamp-badge, .scada-metr
 .stTabs [data-baseweb="tab-list"] {
     background-color: #0F172A;
     border-bottom: 1px solid #334155;
-    gap: 2px;
+    gap: 4px;
 }
 
 .stTabs [data-baseweb="tab"] {
     background-color: #1E293B;
     border: 1px solid #334155;
     border-bottom: none;
-    border-radius: 2px 2px 0 0;
+    border-radius: 4px 4px 0 0;
     color: #94A3B8;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Inter', -apple-system, sans-serif;
     font-size: 12px;
     font-weight: 600;
     padding: 8px 16px;
@@ -183,12 +312,12 @@ td.tabular-data, .telemetry-val, .coordinate-text, .timestamp-badge, .scada-metr
 .stButton > button {
     background-color: #1E293B;
     border: 1px solid #334155;
-    border-radius: 2px;
+    border-radius: 4px;
     color: #F8FAFC;
     font-family: 'Inter', -apple-system, sans-serif;
     font-size: 12px;
     font-weight: 600;
-    padding: 6px 12px;
+    padding: 6px 14px;
     transition: all 0.15s ease-in-out;
 }
 .stButton > button:hover {

@@ -1,4 +1,9 @@
-"""Non-blocking Infrastructure Health Probes and 1-Click Launchers Component."""
+"""Non-blocking Infrastructure Health Probes and 1-Click Launchers Component.
+
+Probes 6 core distributed platform services and renders status pills
+with localized Vietnamese labels and status descriptions.
+Zero decorative emojis/icons are used.
+"""
 
 import socket
 import urllib.request
@@ -6,39 +11,47 @@ from typing import Any
 
 import streamlit as st
 
+from src.dashboard.styles.labels_vi import SERVICE_STATUS_VI
+
 INFRA_TARGETS = {
     "FastAPI :8000": {
         "type": "http",
         "url": "http://localhost:8000/health",
         "link": "http://localhost:8000/docs",
+        "ten_dich_vu": "Máy chủ API Dịch Vụ (:8000)",
     },
     "Grafana :30003": {
         "type": "http",
         "url": "http://localhost:30003/api/health",
         "link": "http://localhost:30003",
+        "ten_dich_vu": "Bảng Điều Khiển Grafana (:30003)",
     },
     "Airflow :8085": {
         "type": "http",
         "url": "http://localhost:8085/health",
         "link": "http://localhost:8085",
+        "ten_dich_vu": "Hệ Thống Lập Lịch Airflow (:8085)",
     },
     "Kafka UI :8082": {
         "type": "socket",
         "host": "127.0.0.1",
         "port": 8082,
         "link": "http://localhost:8082",
+        "ten_dich_vu": "Hàng Đợi Kafka UI (:8082)",
     },
     "MinIO :30001": {
         "type": "socket",
         "host": "127.0.0.1",
         "port": 30001,
         "link": "http://localhost:30001",
+        "ten_dich_vu": "Kho Dữ Liệu MinIO (:30001)",
     },
     "Spark :9090": {
         "type": "socket",
         "host": "127.0.0.1",
         "port": 9090,
         "link": "http://localhost:9090",
+        "ten_dich_vu": "Cụm Xử Lý Spark (:9090)",
     },
 }
 
@@ -80,13 +93,20 @@ def render_infra_status_badges(
     for idx, (name, (status, link)) in enumerate(active_statuses.items()):
         color = "#10B981" if status == "ACTIVE" else ("#F59E0B" if status == "DEGRADED" else "#EF4444")
         bg = "#052E16" if status == "ACTIVE" else ("#451A03" if status == "DEGRADED" else "#450A0A")
+        status_vi = SERVICE_STATUS_VI.get(status, status)
+        display_name = INFRA_TARGETS.get(name, {}).get("ten_dich_vu", name)
+
         with cols[idx]:
             st.markdown(
                 f"""
                 <a href="{link}" target="_blank" style="text-decoration: none;">
-                    <div style="background-color: {bg}; border: 1px solid {color}; border-radius: 2px; padding: 4px 6px; text-align: center; transition: all 0.15s ease;">
-                        <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: #F8FAFC;">{name}</div>
-                        <div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; color: {color}; font-weight: 700;">● [{status}]</div>
+                    <div style="background-color: {bg}; border: 1px solid {color}; border-radius: 4px; padding: 6px 4px; text-align: center; transition: all 0.15s ease;">
+                        <div style="font-family: 'Inter', -apple-system, sans-serif; font-size: 10px; font-weight: 600; color: #F8FAFC; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{display_name}">
+                            {display_name}
+                        </div>
+                        <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: {color}; font-weight: 700; margin-top: 2px;">
+                            ● [{status_vi}]
+                        </div>
                     </div>
                 </a>
                 """,

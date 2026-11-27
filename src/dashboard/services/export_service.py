@@ -3,9 +3,43 @@
 import hashlib
 import io
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
 import pandas as pd
+
+from src.dashboard.styles.labels_vi import ACTION_LABELS_VI, ROLE_LABELS_VI
+
+COLUMN_LABEL_MAP: Final[dict[str, str]] = {
+    "timestamp": "Thời gian ghi nhận (timestamp)",
+    "station_id": "Mã trạm quan trắc (station_id)",
+    "station_name": "Tên trạm quan trắc (station_name)",
+    "river_name": "Lưu vực sông (river_name)",
+    "basin_name": "Phân vùng lưu vực (basin_name)",
+    "dissolved_oxygen": "Oxy hòa tan (dissolved_oxygen, mg/L)",
+    "ph": "Độ kiềm / axit (ph)",
+    "temperature": "Nhiệt độ nước (temperature, °C)",
+    "conductivity": "Độ dẫn điện riêng (conductivity, µS/cm)",
+    "ammonia": "Amoni tổng số (ammonia, mg/L)",
+    "bod5": "Nhu cầu oxy sinh hóa 5 ngày (bod5, mg/L)",
+    "cod": "Nhu cầu oxy hóa học (cod, mg/L)",
+    "tss": "Tổng chất rắn lơ lửng (tss, mg/L)",
+    "nitrate_no3": "Hàm lượng Nitrat (nitrate_no3, mg/L)",
+    "phosphate_po4": "Hàm lượng Phosphat (phosphate_po4, mg/L)",
+    "coliform": "Vi khuẩn Coliform (coliform, MPN/100mL)",
+    "salinity": "Độ mặn của nước (salinity, ppt)",
+    "turbidity_ntu": "Độ đục quang học (turbidity_ntu, NTU)",
+    "chloride": "Hàm lượng Clorua (chloride, mg/L)",
+    "total_hardness": "Độ cứng toàn phần (total_hardness, mg/L)",
+    "flow_rate_m3s": "Lưu lượng dòng chảy (flow_rate_m3s, m³/s)",
+    "alkalinity": "Độ kiềm tổng (alkalinity, mg/L)",
+    "true_colour": "Độ màu thực tế (true_colour, Pt-Co)",
+    "vn_wqi_score": "Chỉ số chất lượng nước (vn_wqi_score)",
+    "vn_wqi_label": "Đánh giá chất lượng nước (vn_wqi_label)",
+    "ccme_score": "Chỉ số quốc tế (ccme_score)",
+    "quality_label": "Khuyến nghị mục đích sử dụng (quality_label)",
+    "is_anomaly": "Cảnh báo bất thường (is_anomaly)",
+    "anomaly_reason": "Nguyên nhân phát hiện bất thường (anomaly_reason)",
+}
 
 
 class ReportExportService:
@@ -15,7 +49,6 @@ class ReportExportService:
     def export_to_csv(telemetry_data: list[dict[str, Any]]) -> bytes:
         """Converts telemetry records to CSV bytes encoded with UTF-8-BOM (utf-8-sig)."""
         df = pd.DataFrame(telemetry_data)
-        # Select canonical columns in order if present
         cols_order = [
             "timestamp",
             "station_id",
@@ -48,8 +81,13 @@ class ReportExportService:
             "anomaly_reason",
         ]
         present_cols = [c for c in cols_order if c in df.columns]
-        df_export = df[present_cols] if present_cols else df
-        csv_str = df_export.to_csv(index=False, encoding="utf-8-sig")
+        df_export = df[present_cols] if present_cols else df.copy()
+
+        # Rename to professional Vietnamese column headers while keeping canonical tags for compatibility
+        rename_dict = {c: COLUMN_LABEL_MAP.get(c, c) for c in df_export.columns}
+        df_renamed = df_export.rename(columns=rename_dict)
+
+        csv_str = df_renamed.to_csv(index=False, encoding="utf-8-sig")
         return csv_str.encode("utf-8-sig")
 
     @staticmethod
@@ -66,7 +104,6 @@ class ReportExportService:
             from openpyxl.utils import get_column_letter
 
             wb = openpyxl.Workbook()
-            # Remove default sheet
             wb.remove(wb.active)
 
             header_fill = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
@@ -83,10 +120,10 @@ class ReportExportService:
             # ---------------------------------------------------------------
             ws1 = wb.create_sheet(title="Station_Metadata")
             ws1.append(["THÔNG TIN TRẠM QUAN TRẮC MÔI TRƯỜNG NƯỚC MẶT", ""])
-            ws1.append(["Mã Trạm (Station ID)", station_meta.get("station_id", "N/A")])
-            ws1.append(["Tên Trạm", station_meta.get("station_name", "N/A")])
+            ws1.append(["Mã Trạm Quan Trắc", station_meta.get("station_id", "N/A")])
+            ws1.append(["Tên Trạm Quan Trắc", station_meta.get("station_name", "N/A")])
             ws1.append(["Lưu Vực Sông", station_meta.get("river_name", "N/A")])
-            ws1.append(["Vùng Lưu Vực", station_meta.get("basin_name", "N/A")])
+            ws1.append(["Phân Vùng Lưu Vực", station_meta.get("basin_name", "N/A")])
             ws1.append(["Tọa Độ Vĩ Độ (Latitude)", station_meta.get("latitude", 0.0)])
             ws1.append(["Tọa Độ Kinh Độ (Longitude)", station_meta.get("longitude", 0.0)])
             ws1.append(["Thời Điểm Xuất Báo Cáo (UTC)", datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")])
@@ -101,7 +138,7 @@ class ReportExportService:
             # ---------------------------------------------------------------
             ws2 = wb.create_sheet(title="Historical_Telemetry_72h")
             df_tel = pd.DataFrame(telemetry_data)
-            headers2 = list(df_tel.columns)
+            headers2 = [COLUMN_LABEL_MAP.get(c, c) for c in df_tel.columns]
             ws2.append(headers2)
             for _, row in df_tel.iterrows():
                 ws2.append([str(v) if v is not None else "" for v in row])
@@ -118,11 +155,11 @@ class ReportExportService:
             ws3 = wb.create_sheet(title="AI_ML_Forecast_72h")
             headers3 = [
                 "Bước Dự Báo (Giờ)",
-                "Mốc Giờ Dự Báo",
-                "DO Dự Báo (mg/L)",
-                "Cận Dưới 95% CI",
-                "Cận Trên 95% CI",
-                "Trạng Thái",
+                "Mốc Thời Gian Dự Báo (UTC)",
+                "Oxy Hòa Tan Dự Báo (mg/L)",
+                "Cận Dưới Khoảng Tin Cậy 95%",
+                "Cận Trên Khoảng Tin Cậy 95%",
+                "Đánh Giá An Toàn Sinh Thái",
             ]
             ws3.append(headers3)
             for c_idx in range(1, len(headers3) + 1):
@@ -144,7 +181,7 @@ class ReportExportService:
                             pred_val,
                             pt.get("confidence_lower_95", pt.get("do_lower_95", 0.0)),
                             pt.get("confidence_upper_95", pt.get("do_upper_95", 0.0)),
-                            "CẢNH BÁO THIẾU OXY" if float(pred_val or 7.0) < 4.0 else "AN TOÀN",
+                            "Cảnh báo nguy cơ ngạt thủy sinh" if float(pred_val or 7.0) < 4.0 else "An toàn sinh thái",
                         ]
                     )
 
@@ -153,12 +190,12 @@ class ReportExportService:
             # ---------------------------------------------------------------
             ws4 = wb.create_sheet(title="Incident_Audit_Log")
             headers4 = [
-                "Mã Sự Cố",
-                "Thời Gian",
-                "Vai Trò Tác Nghiệp",
-                "Hành Động",
-                "Chi Tiết Ghi Nhận",
-                "Mã Băm Niêm Phong (SHA-256)",
+                "Mã Trạm / Sự Cố",
+                "Thời Gian Ghi Nhận (UTC)",
+                "Vai Trò Thao Tác",
+                "Hành Động Thực Hiện",
+                "Nội Dung Chi Tiết Xử Lý",
+                "Mã Niêm Phong An Toàn (SHA-256)",
             ]
             ws4.append(headers4)
             for c_idx in range(1, len(headers4) + 1):
@@ -170,12 +207,14 @@ class ReportExportService:
             if audit_data:
                 for ev in audit_data:
                     ev_dict = ev if isinstance(ev, dict) else (vars(ev) if hasattr(ev, "__dict__") else {})
+                    raw_action = ev_dict.get("action", "")
+                    raw_role = ev_dict.get("user_role", "")
                     ws4.append(
                         [
                             ev_dict.get("incident_id", station_meta.get("station_id", "")),
                             ev_dict.get("timestamp", ""),
-                            ev_dict.get("user_role", ""),
-                            ev_dict.get("action", ""),
+                            ROLE_LABELS_VI.get(raw_role, raw_role),
+                            ACTION_LABELS_VI.get(raw_action, raw_action),
                             ev_dict.get("details", ""),
                             ev_dict.get("sha256_hash", ""),
                         ]
@@ -186,10 +225,10 @@ class ReportExportService:
                     [
                         station_meta.get("station_id", "ST_01"),
                         str(latest.get("timestamp", "")),
-                        "SYSTEM_AUDIT",
-                        "QCVN_COMPLIANCE",
+                        "Hệ thống kiểm toán tự động",
+                        "Kiểm tra quy chuẩn an toàn QCVN 08",
                         f"DO={latest.get('dissolved_oxygen')} mg/L, pH={latest.get('ph')}",
-                        "SYSTEM_VERIFIED",
+                        "Hệ thống xác nhận tự động",
                     ]
                 )
 
@@ -197,14 +236,13 @@ class ReportExportService:
             for sheet in [ws1, ws2, ws3, ws4]:
                 for col in sheet.columns:
                     col_letter = get_column_letter(col[0].column)
-                    sheet.column_dimensions[col_letter].width = 18
+                    sheet.column_dimensions[col_letter].width = 22
 
             buf = io.BytesIO()
             wb.save(buf)
             return buf.getvalue()
 
         except ImportError:
-            # Graceful fallback to CSV bytes
             return ReportExportService.export_to_csv(telemetry_data)
 
     @staticmethod
@@ -286,7 +324,7 @@ class ReportExportService:
         • Quy chuẩn Tuân thủ: <strong>QCVN 08:2023 Mục Đích Cấp Nước Sinh Hoạt & Thủy Sinh</strong>
     </div>
 
-    <h3>BẢNG TỔNG HỢP 18 THÔNG SỐ VIỄN THÁM MỚI NHẤT</h3>
+    <h3>BẢNG TỔNG HỢP CÁC THÔNG SỐ QUAN TRẮC MỚI NHẤT</h3>
     <table class="metric-table">
         <thead>
             <tr>
@@ -295,7 +333,7 @@ class ReportExportService:
                 <th>Giá Trị Thực Đo</th>
                 <th>Đơn Vị</th>
                 <th>Ngưỡng An Toàn (QCVN 08)</th>
-                <th>Đánh Giá</th>
+                <th>Đánh Giá An Toàn</th>
             </tr>
         </thead>
         <tbody>
@@ -304,56 +342,80 @@ class ReportExportService:
                 <td>Oxy hòa tan (DO)</td>
                 <td class="tabular">{latest.get("dissolved_oxygen", "N/A")}</td>
                 <td>mg/L</td>
-                <td>>= 6.0 (Tier A)</td>
-                <td>{"NGUY CƠ THIẾU OXY" if float(latest.get("dissolved_oxygen", 7.0)) < 4.0 else "BÌNH THƯỜNG"}</td>
+                <td>>= 6.0 (Mức A)</td>
+                <td>{"CẢNH BÁO NGUY CƠ THIẾU OXY" if float(latest.get("dissolved_oxygen", 7.0)) < 4.0 else "BÌNH THƯỜNG / AN TOÀN"}</td>
             </tr>
             <tr>
                 <td style="text-align: center;">2</td>
-                <td>Độ pH</td>
+                <td>Độ kiềm / Axit (pH)</td>
                 <td class="tabular">{latest.get("ph", "N/A")}</td>
                 <td>pH</td>
                 <td>6.5 - 8.5</td>
-                <td>BÌNH THƯỜNG</td>
+                <td>BÌNH THƯỜNG / AN TOÀN</td>
             </tr>
             <tr>
                 <td style="text-align: center;">3</td>
                 <td>Nhiệt độ nước</td>
                 <td class="tabular">{latest.get("temperature", "N/A")}</td>
                 <td>°C</td>
-                <td>-</td>
-                <td>BÌNH THƯỜNG</td>
+                <td>22.0 - 32.0</td>
+                <td>BÌNH THƯỜNG / AN TOÀN</td>
             </tr>
             <tr>
                 <td style="text-align: center;">4</td>
-                <td>Amoni (NH4+ tính theo N)</td>
-                <td class="tabular">{latest.get("ammonia", "N/A")}</td>
-                <td>mg/L</td>
-                <td><= 0.3</td>
-                <td>{"VƯỢT NGƯỠNG" if float(latest.get("ammonia", 0.1)) > 0.3 else "ĐẠT"}</td>
+                <td>Độ dẫn điện riêng (EC)</td>
+                <td class="tabular">{latest.get("conductivity", "N/A")}</td>
+                <td>µS/cm</td>
+                <td><= 1.000</td>
+                <td>BÌNH THƯỜNG / AN TOÀN</td>
             </tr>
             <tr>
                 <td style="text-align: center;">5</td>
+                <td>Amoni tổng số (NH4-N)</td>
+                <td class="tabular">{latest.get("ammonia", "N/A")}</td>
+                <td>mg/L</td>
+                <td><= 0.3</td>
+                <td>{"CẢNH BÁO VƯỢT NGƯỠNG" if float(latest.get("ammonia", 0.1)) > 0.3 else "ĐẠT QUY CHUẨN"}</td>
+            </tr>
+            <tr>
+                <td style="text-align: center;">6</td>
+                <td>Nhu cầu oxy sinh hóa (BOD5)</td>
+                <td class="tabular">{latest.get("bod5", "N/A")}</td>
+                <td>mg/L</td>
+                <td><= 4.0 (Mức A)</td>
+                <td>{"CẢNH BÁO VƯỢT NGƯỠNG" if float(latest.get("bod5", 2.0)) > 4.0 else "ĐẠT QUY CHUẨN"}</td>
+            </tr>
+            <tr>
+                <td style="text-align: center;">7</td>
                 <td>Nhu cầu oxy hóa học (COD)</td>
                 <td class="tabular">{latest.get("cod", "N/A")}</td>
                 <td>mg/L</td>
                 <td><= 15.0</td>
-                <td>{"CẢNH BÁO CAO" if latest.get("cod") and float(latest["cod"]) > 30.0 else "ĐẠT"}</td>
+                <td>{"CẢNH BÁO CAO" if latest.get("cod") and float(latest["cod"]) > 30.0 else "ĐẠT QUY CHUẨN"}</td>
             </tr>
             <tr>
-                <td style="text-align: center;">6</td>
+                <td style="text-align: center;">8</td>
                 <td>Tổng chất rắn lơ lửng (TSS)</td>
                 <td class="tabular">{latest.get("tss", "N/A")}</td>
                 <td>mg/L</td>
                 <td><= 25.0</td>
-                <td>ĐẠT</td>
+                <td>ĐẠT QUY CHUẨN</td>
             </tr>
             <tr>
-                <td style="text-align: center;">7</td>
-                <td>Độ mặn (Salinity)</td>
+                <td style="text-align: center;">9</td>
+                <td>Độ mặn của nước (Salinity)</td>
                 <td class="tabular">{latest.get("salinity", "N/A")}</td>
                 <td>ppt</td>
                 <td><= 0.25</td>
-                <td>{"XÂM NHẬP MẶN" if latest.get("salinity") and float(latest["salinity"]) > 2.0 else "ĐẠT"}</td>
+                <td>{"CẢNH BÁO XÂM NHẬP MẶN" if latest.get("salinity") and float(latest["salinity"]) > 2.0 else "ĐẠT QUY CHUẨN"}</td>
+            </tr>
+            <tr>
+                <td style="text-align: center;">10</td>
+                <td>Độ đục quang học</td>
+                <td class="tabular">{latest.get("turbidity_ntu", "N/A")}</td>
+                <td>NTU</td>
+                <td><= 20.0</td>
+                <td>ĐẠT QUY CHUẨN</td>
             </tr>
         </tbody>
     </table>

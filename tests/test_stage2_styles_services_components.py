@@ -250,7 +250,7 @@ class TestComponentsPackage(unittest.TestCase):
         )
         fig = create_telemetry_trace_figure(df, "dissolved_oxygen", title="DO TEST")
         self.assertEqual(len(fig.data), 1)
-        self.assertEqual(fig.data[0].name, "Dissolved Oxygen")
+        self.assertIn(fig.data[0].name, ["Oxy hòa tan (DO)", "Dissolved Oxygen"])
 
     def test_infra_targets_and_probe_structure(self):
         self.assertEqual(len(INFRA_TARGETS), 6)

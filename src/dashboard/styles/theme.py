@@ -1,4 +1,9 @@
-"""Theme Injection and Standard Plotly NOC Layout Configuration."""
+"""Theme Injection and Standard Plotly NOC Layout Configuration.
+
+Implements visual zoning architecture, zero-jitter SCADA styling,
+and Vietnamese plain-language explanatory layout components.
+Zero decorative emojis/icons are used.
+"""
 
 import os
 from typing import Any
@@ -18,21 +23,24 @@ def apply_noc_theme() -> None:
 
 
 def get_plotly_noc_layout(title: str = "", height: int = 350, **kwargs: Any) -> dict[str, Any]:
-    """Returns a standardized dictionary layout for Plotly figures in NOC dark mode."""
+    """Returns a standardized dictionary layout for Plotly figures in NOC dark mode.
+
+    Uses Inter sans-serif for labels and JetBrains Mono for tabular numbers.
+    """
     layout: dict[str, Any] = {
         "template": "plotly_dark",
         "paper_bgcolor": "#0F172A",
         "plot_bgcolor": "#1E293B",
         "height": height,
-        "margin": {"l": 50, "r": 20, "t": 40 if title else 25, "b": 35},
+        "margin": {"l": 55, "r": 25, "t": 45 if title else 25, "b": 40},
         "font": {
-            "family": "Inter, -apple-system, sans-serif",
+            "family": "Inter, -apple-system, 'Segoe UI', Roboto, sans-serif",
             "size": 11,
             "color": "#94A3B8",
         },
         "title": {
             "text": title,
-            "font": {"size": 13, "color": "#F8FAFC", "family": "Inter, sans-serif"},
+            "font": {"size": 13, "color": "#F8FAFC", "family": "Inter, -apple-system, sans-serif"},
             "x": 0.02,
             "xanchor": "left",
         }
@@ -44,6 +52,7 @@ def get_plotly_noc_layout(title: str = "", height: int = 350, **kwargs: Any) -> 
             "zeroline": False,
             "showline": True,
             "linecolor": "#334155",
+            "title": {"font": {"size": 10, "color": "#94A3B8"}},
             "tickfont": {
                 "family": "JetBrains Mono, monospace",
                 "size": 10,
@@ -56,6 +65,7 @@ def get_plotly_noc_layout(title: str = "", height: int = 350, **kwargs: Any) -> 
             "zeroline": False,
             "showline": True,
             "linecolor": "#334155",
+            "title": {"font": {"size": 10, "color": "#94A3B8"}},
             "tickfont": {
                 "family": "JetBrains Mono, monospace",
                 "size": 10,
@@ -91,8 +101,9 @@ def render_scada_metric_tile(
     unit: str = "",
     delta: str | None = None,
     status_color: str | None = None,
+    explanation: str | None = None,
 ) -> str:
-    """Returns HTML markup for a zero-jitter SCADA metric tile."""
+    """Returns HTML markup for a zero-jitter SCADA metric tile with plain-language explanation."""
     color_style = f"color: {status_color};" if status_color else "color: #F8FAFC;"
     unit_span = (
         f'<span style="font-size: 13px; color: #94A3B8; font-weight: normal; margin-left: 4px;">{unit}</span>'
@@ -100,11 +111,13 @@ def render_scada_metric_tile(
         else ""
     )
     delta_div = f'<div class="scada-metric-sub">{delta}</div>' if delta else ""
+    explanation_div = f'<div class="scada-metric-explanation">{explanation}</div>' if explanation else ""
     return f"""
     <div class="scada-metric-tile">
         <div class="scada-metric-label">{label}</div>
         <div class="scada-metric-val" style="{color_style}">{value}{unit_span}</div>
         {delta_div}
+        {explanation_div}
     </div>
     """
 
@@ -118,3 +131,13 @@ def render_technical_badge(category: str, label: str) -> str:
         f"[{category.upper()}]</span> "
         f'<span style="font-weight: 600; color: #F8FAFC;">{label}</span>'
     )
+
+
+def render_plain_insight_box(title: str, content: str, border_color: str = "#06B6D4") -> str:
+    """Renders a highlighted plain-language explanatory callout box."""
+    return f"""
+    <div class="plain-insight-box" style="border-left-color: {border_color};">
+        <div style="font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">{title}</div>
+        <div style="color: #CBD5E1;">{content}</div>
+    </div>
+    """

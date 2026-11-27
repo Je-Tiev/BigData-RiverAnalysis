@@ -13,6 +13,7 @@ from src.dashboard.state.session_state import (
     SessionStateManager,
     safe_fragment,
 )
+from src.dashboard.styles.labels_vi import ACTION_LABELS_VI, PARAMETER_METADATA, ROLE_LABELS_VI
 from src.dashboard.styles.theme import render_scada_metric_tile
 
 
@@ -29,7 +30,7 @@ def incident_dispatch_fragment(incident: dict[str, Any]) -> None:
     st.markdown(
         f"""
         <div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; color: #06B6D4; margin-bottom: 12px;">
-            🛠️ PHÂN TÍCH NGUYÊN NHÂN GỐC (DUAL RCA) & ĐIỀU LỆNH SOP: <span style="color: #F8FAFC;">{inc_id}</span>
+            PHÂN TÍCH NGUYÊN NHÂN GỐC VÀ ĐIỀU PHỐI XỬ LÝ SỰ CỐ: <span style="color: #F8FAFC;">{inc_id}</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -37,7 +38,7 @@ def incident_dispatch_fragment(incident: dict[str, Any]) -> None:
 
     rca_col1, rca_col2 = st.columns(2)
 
-    # Layer 1: Deterministic QCVN Threshold Violations
+    # Lớp 1: Vi phạm ngưỡng quy chuẩn kỹ thuật quốc gia QCVN 08:2023
     with rca_col1:
         st.markdown(
             """
@@ -50,14 +51,19 @@ def incident_dispatch_fragment(incident: dict[str, Any]) -> None:
         violations = []
         for param, val in metrics.items():
             thresh = CRITICAL_THRESHOLDS.get(param)
+            param_meta = PARAMETER_METADATA.get(param, {})
+            p_name = param_meta.get("ten_hien_thi", param)
+            p_unit = param_meta.get("don_vi", "")
+            unit_display = f" {p_unit}" if p_unit else ""
+
             if thresh:
                 if "max" in thresh and float(val) > thresh["max"]:
                     violations.append(
-                        f"• <strong>{param.upper()}</strong> = {val} vượt ngưỡng tối đa quy định ({thresh['max']})"
+                        f"• <strong>{p_name}</strong> = {val}{unit_display} vượt ngưỡng tối đa quy định ({thresh['max']}{unit_display})"
                     )
                 elif "min" in thresh and float(val) < thresh["min"]:
                     violations.append(
-                        f"• <strong>{param.upper()}</strong> = {val} giảm dưới ngưỡng tối thiểu quy định ({thresh['min']})"
+                        f"• <strong>{p_name}</strong> = {val}{unit_display} suy giảm dưới ngưỡng tối thiểu quy định ({thresh['min']}{unit_display})"
                     )
 
         if violations:
@@ -67,27 +73,29 @@ def incident_dispatch_fragment(incident: dict[str, Any]) -> None:
             )
         else:
             st.markdown(
-                "<div style='font-size: 11px; color: #86EFAC; background-color: #064E3B; padding: 8px; border-radius: 4px;'>• Các thông số nằm trong ngưỡng giới hạn danh định.</div>",
+                "<div style='font-size: 11px; color: #86EFAC; background-color: #064E3B; padding: 8px; border-radius: 4px;'>• Toàn bộ các thông số quan trắc nằm trong ngưỡng giới hạn an toàn danh định.</div>",
                 unsafe_allow_html=True,
             )
 
-    # Layer 2: Machine Learning Statistical Anomaly Scoring
+    # Lớp 2: Mô hình học máy phát hiện biến động bất thường
     with rca_col2:
         st.markdown(
             """
             <div style="font-size: 12px; font-weight: 700; color: #38BDF8; font-family: 'JetBrains Mono', monospace; margin-bottom: 6px;">
-                [LỚP 2: MÔ HÌNH HỌC MÁY ISOLATION FOREST & AUTOENCODER]
+                [LỚP 2: MÔ HÌNH PHÁT HIỆN BIẾN ĐỘNG BẤT THƯỜNG]
             </div>
             """,
             unsafe_allow_html=True,
         )
-        reason = incident.get("anomaly_reason", "Phát hiện mẫu hình dữ liệu bất thường phân bố không gian.")
+        reason = incident.get(
+            "anomaly_reason", "Phát hiện mẫu hình dữ liệu bất thường trong phân bố không gian lưu vực."
+        )
         st.markdown(
             f"""
             <div style='font-size: 11px; color: #E2E8F0; background-color: #0F172A; padding: 8px; border-radius: 4px; border: 1px solid #334155;'>
-                • <strong>Mô hình phát hiện:</strong> Ensemble Isolation Forest v1.2<br>
-                • <strong>Điểm số Dị thường (Anomaly Score):</strong> <span style="color: {"#EF4444" if severity == "CRITICAL" else "#F59E0B"}; font-weight: bold;">{0.88 if severity == "CRITICAL" else 0.72}</span><br>
-                • <strong>Lý do thuật toán:</strong> {reason}
+                • <strong>Mô hình giám sát:</strong> Ensemble Isolation Forest v1.2 (Học máy không giám sát)<br>
+                • <strong>Điểm số bất thường:</strong> <span style="color: {"#EF4444" if severity == "CRITICAL" else "#F59E0B"}; font-weight: bold;">{0.88 if severity == "CRITICAL" else 0.72}</span><br>
+                • <strong>Diễn giải thuật toán:</strong> {reason}
             </div>
             """,
             unsafe_allow_html=True,
@@ -95,18 +103,18 @@ def incident_dispatch_fragment(incident: dict[str, Any]) -> None:
 
     st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
-    # SOP Action & Dispatch Controls
+    # Kiểm tra quyền tác nghiệp RBAC
     profile = state_mgr.get_role_profile()
     if not profile.can_dispatch:
         st.info(
-            "[THÔNG TIN] Chế độ xem: Vai trò của bạn chỉ có quyền quan sát. Quyền điều động thuộc về [FIELD_OFFICER] hoặc [MLOPS_ADMIN]."
+            "Chế độ xem: Tài khoản hiện tại chỉ có quyền theo dõi tiến độ. Quyền điều động và nghiệm thu thuộc về Cán bộ Hiện trường và Quản trị Hệ thống."
         )
         return
 
     st.markdown(
         """
         <div style="font-size: 12px; font-weight: 700; color: #F8FAFC; font-family: 'JetBrains Mono', monospace; margin-bottom: 6px;">
-            📋 BIỂU MẪU ĐIỀU PHỐI ĐỘI CƠ ĐỘNG PHẢN ỨNG NHANH HIỆN TRƯỜNG (SOP FORM)
+            BIỂU MẪU ĐIỀU PHỐI ĐỘI KIỂM TRA HIỆN TRƯỜNG (QUY TRÌNH SOP)
         </div>
         """,
         unsafe_allow_html=True,
@@ -115,37 +123,37 @@ def incident_dispatch_fragment(incident: dict[str, Any]) -> None:
     col_team, col_eta = st.columns([2, 1])
     with col_team:
         team_options = [
-            "Đội Phản Ứng Nhanh 1 - Hà Nội (Lưu vực Hồng - Thái Bình)",
-            "Đội Phản Ứng Nhanh 2 - Đà Nẵng (Lưu vực Miền Trung)",
-            "Đội Phản Ứng Nhanh 3 - TP.HCM (Lưu vực Đồng Nai - Sài Gòn)",
-            "Đội Phản Ứng Nhanh 4 - Cần Thơ (Lưu vực Sông Tiền - Hậu)",
+            "Đội Phản Ứng Nhanh 1 - Hà Nội (Lưu vực sông Hồng - Thái Bình)",
+            "Đội Phản Ứng Nhanh 2 - Đà Nẵng (Lưu vực sông Miền Trung)",
+            "Đội Phản Ứng Nhanh 3 - TP.HCM (Lưu vực sông Đồng Nai - Sài Gòn)",
+            "Đội Phản Ứng Nhanh 4 - Cần Thơ (Lưu vực sông Tiền - Hậu)",
         ]
-        assigned_team = st.selectbox("Đội Hiện Trường Cơ Động:", options=team_options, key="dispatch_team_select")
+        assigned_team = st.selectbox("Đội phản ứng nhanh:", options=team_options, key="dispatch_team_select")
 
     with col_eta:
         eta_val = st.selectbox(
-            "Thời Gian Tiếp Cận Dự Kiến (ETA):",
+            "Thời gian tiếp cận dự kiến:",
             options=["30 phút", "1 giờ", "2 giờ", "4 giờ"],
             key="dispatch_eta_select",
         )
 
     chk1 = st.checkbox(
-        "Đã gửi tín hiệu cảnh báo tự động tới các trạm quan trắc hạ lưu (Kafka Alert Topic)",
+        "Gửi tín hiệu cảnh báo tự động tới các trạm quan trắc hạ lưu qua luồng dữ liệu",
         value=True,
         key=f"sop1_{inc_id}",
     )
     chk2 = st.checkbox(
-        "Đã phát công điện khẩn ngắt thu nước thô tới Ban Giám Đốc các Nhà máy nước sinh hoạt",
+        "Thông báo khẩn cấp tới các nhà máy nước sinh hoạt tạm ngừng thu nước thô",
         value=True,
         key=f"sop2_{inc_id}",
     )
     chk3 = st.checkbox(
-        "Đã lệnh đội hiện trường lấy 3 mẫu đối chứng phòng thí nghiệm theo chuẩn ISO/IEC 17025",
+        "Lệnh cho đội hiện trường lấy 3 mẫu nước đối chứng phân tích tại phòng thí nghiệm",
         value=True,
         key=f"sop3_{inc_id}",
     )
     chk4 = st.checkbox(
-        "Đã thông báo Chi cục Bảo vệ Môi trường và Sở TN&MT địa phương phối hợp thanh tra",
+        "Thông báo cho Chi cục Bảo vệ Môi trường địa phương phối hợp thanh tra nguồn xả",
         value=False,
         key=f"sop4_{inc_id}",
     )
@@ -162,7 +170,7 @@ def incident_dispatch_fragment(incident: dict[str, Any]) -> None:
 
     if status in [IncidentStatus.NEW.value, IncidentStatus.ACKNOWLEDGED.value]:
         if st.button(
-            "🚀 XÁC NHẬN ĐIỀU ĐỘNG VÀ CHUYỂN SANG ĐANG XỬ LÝ [DISPATCH]",
+            "XÁC NHẬN ĐIỀU ĐỘNG VÀ CHUYỂN TRẠNG THÁI XỬ LÝ",
             key=f"btn_confirm_dispatch_{inc_id}",
             type="primary",
             use_container_width=True,
@@ -178,13 +186,13 @@ def incident_dispatch_fragment(incident: dict[str, Any]) -> None:
 
     elif status == IncidentStatus.IN_PROGRESS.value:
         res_notes = st.text_area(
-            "Ghi Chú Kết Quả Khắc Phục & Nghiệm Thu Hiện Trường:",
-            value="Đã kiểm tra van xả thải, chỉ số DO và COD đã hồi phục về mức an toàn theo QCVN 08.",
+            "Ghi chú kết quả khắc phục và nghiệm thu hiện trường:",
+            value="Đã kiểm tra van xả thải, chỉ số DO và COD đã hồi phục về mức an toàn theo quy chuẩn QCVN 08.",
             key=f"resolve_notes_{inc_id}",
         )
-        if st.button("✅ NGHIỆM THU VÀ ĐÓNG SỰ CỐ [RESOLVE]", key=f"btn_resolve_{inc_id}", use_container_width=True):
+        if st.button("NGHIỆM THU HIỆN TRƯỜNG VÀ ĐÓNG SỰ CỐ", key=f"btn_resolve_{inc_id}", use_container_width=True):
             state_mgr.resolve_incident(incident_id=inc_id, resolution_notes=res_notes)
-            st.success(f"Đã đóng sự cố {inc_id} thành công!")
+            st.success(f"Đã nghiệm thu và đóng sự cố {inc_id} thành công!")
             st.rerun()
 
 
@@ -198,7 +206,7 @@ def render_incident_view() -> None:
     prog_incidents = [i for i in all_incidents if i.get("status") == IncidentStatus.IN_PROGRESS.value]
     res_incidents = [i for i in all_incidents if i.get("status") == IncidentStatus.RESOLVED.value]
 
-    # 1. Summary Ribbon Badges
+    # 1. Vùng 1: Thống kê 4 giai đoạn tiến độ
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         st.markdown(
@@ -217,13 +225,13 @@ def render_incident_view() -> None:
         )
     with c4:
         st.markdown(
-            render_scada_metric_tile("4. ĐÃ GIẢI QUYẾT", str(len(res_incidents)), "SỰ CỐ", "#10B981"),
+            render_scada_metric_tile("4. ĐÃ KHẮC PHỤC", str(len(res_incidents)), "SỰ CỐ", "#10B981"),
             unsafe_allow_html=True,
         )
 
     st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
 
-    # 2. 4-Stage Kanban Columns
+    # 2. Vùng 2: Bảng Kanban 4 cột trực quan
     k1, k2, k3, k4 = st.columns(4)
 
     def _make_ack(iid: str):
@@ -264,7 +272,7 @@ def render_incident_view() -> None:
 
     with k3:
         st.markdown(
-            "<div style='font-family: monospace; font-size: 12px; font-weight: 700; color: #06B6D4; border-bottom: 2px solid #06B6D4; padding-bottom: 4px; margin-bottom: 8px;'>[3. ĐANG XỬ LÝ]</div>",
+            "<div style='font-family: monospace; font-size: 12px; font-weight: 700; color: #06B6D4; border-bottom: 2px solid #06B6D4; padding-bottom: 4px; margin-bottom: 8px;'>[3. ĐANG XỬ LÝ HIỆN TRƯỜNG]</div>",
             unsafe_allow_html=True,
         )
         for inc in prog_incidents:
@@ -275,7 +283,7 @@ def render_incident_view() -> None:
 
     with k4:
         st.markdown(
-            "<div style='font-family: monospace; font-size: 12px; font-weight: 700; color: #10B981; border-bottom: 2px solid #10B981; padding-bottom: 4px; margin-bottom: 8px;'>[4. ĐÃ GIẢI QUYẾT]</div>",
+            "<div style='font-family: monospace; font-size: 12px; font-weight: 700; color: #10B981; border-bottom: 2px solid #10B981; padding-bottom: 4px; margin-bottom: 8px;'>[4. ĐÃ KHẮC PHỤC XONG]</div>",
             unsafe_allow_html=True,
         )
         for inc in res_incidents:
@@ -286,7 +294,7 @@ def render_incident_view() -> None:
 
     st.markdown("<div style='height: 20px;'></div>", unsafe_allow_html=True)
 
-    # 3. Selected Incident Dual RCA & Field Dispatch SOP Form
+    # 3. Vùng 3: Phân tích nguyên nhân gốc & Biểu mẫu điều phối SOP
     selected_inc_id = state_mgr.get_state("selected_incident_id", "INC-ST_DONGNAI_BH_05")
     selected_inc = next(
         (i for i in all_incidents if i["incident_id"] == selected_inc_id), (all_incidents[0] if all_incidents else None)
@@ -296,15 +304,15 @@ def render_incident_view() -> None:
         with st.container():
             incident_dispatch_fragment(selected_inc)
 
-    # 4. Immutable Cryptographic Audit Trail Table
+    # 4. Vùng 4: Bảng nhật ký kiểm toán bất biến (SHA-256)
     st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
     st.markdown(
         """
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: #06B6D4; letter-spacing: 0.05em;">
-                🛡️ NHẬT KÝ KIỂM TOÁN VẬN HÀNH BẤT BIẾN (SHA-256 CRYPTOGRAPHIC AUDIT TRAIL)
+                NHẬT KÝ KIỂM TOÁN VẬN HÀNH BẤT BIẾN (NIÊM PHONG SHA-256)
             </div>
-            <div style="font-size: 11px; color: #64748B;">Niêm phong mật mã 16-ký tự • Chống chối bỏ</div>
+            <div style="font-size: 11px; color: #94A3B8;">Niêm phong mật mã 16 ký tự • Đảm bảo tính toàn vẹn và chống chối bỏ</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -314,17 +322,22 @@ def render_incident_view() -> None:
     if trail:
         trail_data = [evt.to_dict() if hasattr(evt, "to_dict") else evt for evt in trail]
         df_trail = pd.DataFrame(trail_data)
+
+        # Ánh xạ giá trị kỹ thuật sang tiếng Việt trước khi render bảng
+        df_trail["user_role"] = df_trail["user_role"].map(lambda r: ROLE_LABELS_VI.get(r, r))
+        df_trail["action"] = df_trail["action"].map(lambda a: ACTION_LABELS_VI.get(a, a))
+
         st.dataframe(
             df_trail,
             column_config={
-                "timestamp": st.column_config.TextColumn("Mốc Giờ (UTC)", width="medium"),
-                "user_role": st.column_config.TextColumn("Vai Trò Tác Nghiệp", width="small"),
-                "action": st.column_config.TextColumn("Hành Động SCADA", width="small"),
-                "details": st.column_config.TextColumn("Chi Tiết Xử Lý", width="large"),
-                "sha256_hash": st.column_config.TextColumn("Mã Băm SHA-256", width="small"),
+                "timestamp": st.column_config.TextColumn("Thời gian ghi nhận (UTC)", width="medium"),
+                "user_role": st.column_config.TextColumn("Vai trò thao tác", width="small"),
+                "action": st.column_config.TextColumn("Hành động thực hiện", width="medium"),
+                "details": st.column_config.TextColumn("Nội dung chi tiết xử lý", width="large"),
+                "sha256_hash": st.column_config.TextColumn("Mã niêm phong an toàn", width="small"),
             },
             hide_index=True,
             use_container_width=True,
         )
     else:
-        st.info("Chưa có sự kiện kiểm toán nào được ghi nhận.")
+        st.info("Chưa có sự kiện kiểm toán nào được ghi nhận trong phiên làm việc hiện tại.")

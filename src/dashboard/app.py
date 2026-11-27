@@ -21,7 +21,7 @@ from src.dashboard.views.telemetry_view import render_telemetry_view
 st.set_page_config(
     layout="wide",
     page_title="Hệ Thống SCADA Thủy Văn Quốc Gia | National River Operations Center",
-    page_icon="🌊",
+    page_icon=None,
     initial_sidebar_state="expanded",
 )
 apply_noc_theme()
@@ -44,7 +44,7 @@ def generate_recent_series(station_meta: dict[str, Any], hours: int = 24) -> lis
     return _telemetry_service.generate_recent_series(station_meta, hours=hours)
 
 
-# 4. Sidebar Branding & Persona Role Switcher
+# 4. Sidebar: Region 1 (Branding) & Region 2 (Persona Role Switcher)
 st.sidebar.markdown(
     """<div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; color: #06B6D4; letter-spacing: 0.05em; padding-bottom: 4px;">HỆ THỐNG SCADA THỦY VĂN</div>
     <div style="font-size: 11px; color: #94A3B8; margin-bottom: 12px;">Trung Tâm Điều Hành Quốc Gia NOC v2.0</div>""",
@@ -54,7 +54,7 @@ st.sidebar.markdown(
 current_role_val = state_mgr.get_state("user_role", UserRole.EXECUTIVE.value)
 role_options = [r.value for r in UserRole]
 selected_role_val = st.sidebar.selectbox(
-    "Vai Trò Vận Hành (RBAC Persona):",
+    "Chọn vai trò làm việc (RBAC):",
     options=role_options,
     index=role_options.index(current_role_val) if current_role_val in role_options else 0,
     format_func=lambda r: f"{ROLE_REGISTRY[UserRole(r)].badge_label} {ROLE_REGISTRY[UserRole(r)].display_title}",
@@ -63,17 +63,17 @@ selected_role_val = st.sidebar.selectbox(
 if selected_role_val != current_role_val:
     state_mgr.switch_role(selected_role_val)
 
-# 5. Role Profile & View Permissions Navigation
+# 5. Sidebar: Region 3 (Numbered Operational Views Navigation) & Footer
 profile = state_mgr.get_role_profile()
 allowed_screens = profile.allowed_screens
 
 st.sidebar.markdown("---")
 st.sidebar.markdown(
-    """<div style="font-size: 10px; font-weight: 700; color: #64748B; font-family: 'JetBrains Mono', monospace; text-transform: uppercase; margin-bottom: 6px;">DANH MỤC MÀN HÌNH TÁC NGHIỆP</div>""",
+    """<div style="font-size: 10px; font-weight: 700; color: #64748B; font-family: 'JetBrains Mono', monospace; text-transform: uppercase; margin-bottom: 6px;">DANH MỤC KHU VỰC CHỨC NĂNG</div>""",
     unsafe_allow_html=True,
 )
 active_view = st.sidebar.radio(
-    "Điều hướng màn hình:",
+    "Danh mục khu vực chức năng:",
     options=allowed_screens,
     index=0,
     label_visibility="collapsed",
@@ -81,10 +81,14 @@ active_view = st.sidebar.radio(
 )
 
 st.sidebar.markdown("---")
-st.sidebar.caption("Trạng thái Ingest: 1.2k evt/s | Kafka KRaft | Schema: v1.3.0")
+st.sidebar.caption("Trạng thái nhận dữ liệu: 1.200 bản ghi/giây | Kafka KRaft | Phiên bản chuẩn: v1.3.0")
 
 # 6. View Dispatcher Execution
 VIEW_DISPATCHER = {
+    "01. Tổng quan Mạng lưới Sông ngòi": render_executive_view,
+    "02. Theo dõi Chỉ số & Dự báo 72 Giờ": render_telemetry_view,
+    "03. Tiếp nhận & Xử lý Sự cố Môi trường": render_incident_view,
+    "04. Công cụ Phân tích Thủy văn & Vận hành Hệ thống": render_hydrology_ops_view,
     "[NOC-GIS] Tổng Quan": render_executive_view,
     "[TELEMETRY] Viễn Thám & Dự Báo": render_telemetry_view,
     "[INCIDENTS] Tác Nghiệp Sự Cố": render_incident_view,
